@@ -1,6 +1,8 @@
 #include "spacemouse.h"
 
-#if __has_include(<3DConnexionClient/ConnexionClient.h>)
+#ifdef __linux__
+	#include "spnav.h"
+#elif __has_include(<3DConnexionClient/ConnexionClient.h>)
 	#include <3DConnexionClient/ConnexionClient.h>
 	#include <3DConnexionClient/ConnexionClientAPI.h>
 #else
@@ -18,6 +20,7 @@ void SpacemouseDevice::_bind_methods() {
 	godot::ClassDB::bind_method(godot::D_METHOD("get_rotation"), &SpacemouseDevice::get_rotation);
 	godot::ClassDB::bind_method(godot::D_METHOD("is_modified"), &SpacemouseDevice::is_modified);
 	godot::ClassDB::bind_method(godot::D_METHOD("get_buttons"), &SpacemouseDevice::get_buttons);
+	godot::ClassDB::bind_method(godot::D_METHOD("refresh"), &SpacemouseDevice::refresh);
 }
 
 SpacemouseDevice::SpacemouseDevice() {
@@ -28,6 +31,9 @@ SpacemouseDevice::~SpacemouseDevice() {
 }
 
 void SpacemouseDevice::messageHandler(unsigned int productID, unsigned int messageType, void *messageArgument) {
+#ifdef __linux__
+	// NOT IN LINUX
+#else
 	if (messageType == kConnexionMsgDeviceState) {
 		ConnexionDeviceState *state = (ConnexionDeviceState*) messageArgument;
 		if (state->client == connexionClientID) {
@@ -52,6 +58,7 @@ void SpacemouseDevice::messageHandler(unsigned int productID, unsigned int messa
 	} else {
 		print_line("message type ", messageType);
 	}
+#endif
 }
 
 void SpacemouseDevice::mouseAdded(unsigned int productID) {
@@ -67,6 +74,12 @@ void SpacemouseDevice::mouseRemoved(unsigned int productID) {
 }
 
 bool SpacemouseDevice::disconnect() {
+#ifdef __linux__
+
+	spnav_close();
+	print_line("connexion client disconnected.");
+
+#else
 	// Make sure the framework is installed
 	if (connexionClientID) {
 		UnregisterConnexionClient(connexionClientID);
@@ -74,7 +87,11 @@ bool SpacemouseDevice::disconnect() {
 	}
 	connected_device = nullptr;
 	CleanupConnexionHandlers();
+
 	print_line("3DConnexion client disconnected.");
+
+#endif
+
 	return true;
 }
 
@@ -109,6 +126,23 @@ bool SpacemouseDevice::connect() {
 	if (debug) {
 		print_line("installing connexion handlers");
 	}
+
+#ifdef __linux__
+
+	if(spnav_open() == -1) {
+		print_error("failed to connect to spacenavd: ",0);
+		return false;
+	}
+	char buf[256];
+	if(spnav_dev_name(buf, sizeof buf) != -1) {
+		print_line("device: ", buf);
+	}
+	print_line("buttons : ",spnav_dev_buttons());
+	print_line("connexion client connected.");
+	connected_device = this;
+
+#else	
+
 	// Install message handler and register our client
 	int16_t error = SetConnexionHandlers(on_message, on_mouse_added, on_mouse_removed, false);
 	if (error) {
@@ -123,6 +157,9 @@ bool SpacemouseDevice::connect() {
 		connected_device = this;
 		SetConnexionClientButtonMask(connexionClientID, kConnexionMaskAllButtons);
 	}
+
+#endif	
+
 	return true;
 }
 
@@ -150,4 +187,49 @@ bool SpacemouseDevice::get_debug() const {
 
 void SpacemouseDevice::set_debug(bool value) {
 	debug = value;
+}
+
+void SpacemouseDevice::refresh() {
+	if (debug) {
+		print_line("refresh called.");
+	}
+
+#ifdef __linux__
+	spnav_event event;
+
+	while(spnav_poll_event(&event))
+	{
+		switch(event.type)
+		{
+			case SPNAV_EVENT_DEV:
+				if (debug) {
+					print_line("SPNAV_EVENT_DEV");
+				}
+
+				if(event.dev.op == SPNAV_DEV_ADD) SpacemouseDevice::connected_device->mouseAdded(0);
+				if(event.dev.op == SPNAV_DEV_RM)  SpacemouseDevice::connected_device->mouseRemoved(0);
+				
+				break;
+			case SPNAV_EVENT_MOTION:
+				if (debug) {
+					print_line("MOTION: x = ",event.motion.x," y = ",event.motion.y," z = ",event.motion.z);
+					print_line("MOTION: rx = ",event.motion.rx," ry = ",event.motion.ry," rz = ",event.motion.rz);
+				}
+				translation = godot::Vector3(event.motion.x, event.motion.y, -1 * event.motion.z);
+				rotation = godot::Vector3(event.motion.rx, event.motion.ry, -1 * event.motion.rz);
+				modified = true;
+				break;
+			case SPNAV_EVENT_BUTTON:
+				if (debug) {
+					print_line("BUTTON: ",event.button.press," ",event.button.bnum);
+				}
+				if(event.button.press == 1)
+					buttons = (event.button.bnum + 1);					
+				break;
+			default:
+				break;			
+		}
+	}
+
+#endif	
 }

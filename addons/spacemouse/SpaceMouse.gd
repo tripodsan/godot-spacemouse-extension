@@ -112,6 +112,9 @@ func _process(delta):
     # todo: also support 2D ?
     return
 
+  # call refresh() to handle Linux case if needed
+  device.refresh()
+
   # check if button was pressed
   var buttons:int = device.get_buttons()
   if buttons != prev_buttons:
