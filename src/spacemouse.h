@@ -21,6 +21,7 @@ public:
 	int get_buttons() const;
 	bool get_debug() const;
 	void set_debug(bool value);
+	void refresh();
 
 	// hack since we can't use instance callbacks
 	static SpacemouseDevice *connected_device;

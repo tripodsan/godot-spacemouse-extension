@@ -3,6 +3,8 @@ import os
 import sys
 
 from methods import print_error
+from sys import platform
+from pprint import pprint
 
 libname = "spacemouse"
 projectdir = "addons/spacemouse"
@@ -39,11 +41,15 @@ env = SConscript("godot-cpp/SConstruct", {"env": env, "customs": customs})
 env.Append(CPPPATH=["src/"])
 sources = Glob("src/*.cpp")
 
-# Add the 3DconnexionClient library
-env.Append(CPPPATH=["/Library/Frameworks/3DconnexionClient.framework/Headers"])
-env.Append(LINKFLAGS=['-F/Library/Frameworks'])
-env.Append(LINKFLAGS=['-framework'])
-env.Append(LINKFLAGS=['3DconnexionClient'])
+if env["platform"] == "linux":
+    env.Append(CPPPATH=["/usr/local/include"])
+    env.Append(LIBS = ['spnav'])
+else:
+    # Add the 3DconnexionClient library
+    env.Append(CPPPATH=["/Library/Frameworks/3DconnexionClient.framework/Headers"])
+    env.Append(LINKFLAGS=['-F/Library/Frameworks'])
+    env.Append(LINKFLAGS=['-framework'])
+    env.Append(LINKFLAGS=['3DconnexionClient'])
 
 if env["target"] in ["editor", "template_debug"]:
     try:
