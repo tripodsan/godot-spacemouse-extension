@@ -3,8 +3,6 @@ import os
 import sys
 
 from methods import print_error
-from sys import platform
-from pprint import pprint
 
 libname = "spacemouse"
 projectdir = "addons/spacemouse"

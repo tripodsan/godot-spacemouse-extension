@@ -1,12 +1,6 @@
 #include "spacemouse.h"
 
 #ifdef __linux__
-int is_linux = 1;
-#else
-int is_linux = 0;
-#endif
-
-#ifdef __linux__
 	#include "spnav.h"
 #elif __has_include(<3DConnexionClient/ConnexionClient.h>)
 	#include <3DConnexionClient/ConnexionClient.h>
